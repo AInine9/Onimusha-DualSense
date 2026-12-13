@@ -23,9 +23,11 @@ static class Setup
     static readonly Dictionary<string, (string Url, string Hash)> Tools = new()
     {
         ["pak"] = ("https://github.com/eigeen/ree-pak-rs/releases/download/v0.7.2/ree-pak-cli.exe", "bc4e561194a74faa3dbac06bd4ca0039eff85d047a8075c67895047212723101"),
-        ["decoder"] = OperatingSystem.IsWindows()
-            ? ("https://github.com/vgmstream/vgmstream/releases/download/r2117/vgmstream-win64.zip", "6c4a8a3813864fefed081bbd337dbc0ad93bf88e0b92f5db98d7ab258b22dc6c")
-            : ("https://github.com/vgmstream/vgmstream/releases/download/r2117/vgmstream-linux.zip", "2f98c77f756079f63fbd119939067f1ed461d77e70993bc4cc372736d859c84a")
+        // The defense_haptics.json manifest pins checksums of WAVs decoded by
+        // the Windows vgmstream build; its Wwise Vorbis output differs from
+        // the Linux build by single LSBs. Linux decodes through Wine with the
+        // same Windows binaries so regenerated sources verify bit-identically.
+        ["decoder"] = ("https://github.com/vgmstream/vgmstream/releases/download/r2117/vgmstream-win64.zip", "6c4a8a3813864fefed081bbd337dbc0ad93bf88e0b92f5db98d7ab258b22dc6c")
     };
     public static void Exec(string exe, params string[] args)
     {
@@ -102,9 +104,7 @@ static class Setup
         if (kind == "pak") return path;
         string folder = Files.Data("tools/vgmstream-r2117"); Directory.CreateDirectory(folder);
         ZipFile.ExtractToDirectory(path, folder, true); // BCL rejects directory traversal entries.
-        string decoder = Path.Combine(folder, OperatingSystem.IsWindows() ? "vgmstream-cli.exe" : "vgmstream-cli");
-        if (!OperatingSystem.IsWindows()) Exec("chmod", "+x", decoder);
-        return decoder;
+        return Path.Combine(folder, "vgmstream-cli.exe");
     }
     internal static Dictionary<string, byte[]> Chunks(byte[] data)
     {

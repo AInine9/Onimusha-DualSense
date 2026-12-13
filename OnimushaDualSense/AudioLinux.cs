@@ -12,9 +12,9 @@ namespace OnimushaDualSense;
 /// </summary>
 sealed class Audio : IDisposable
 {
-    // PortAudio's ALSA host API type code (from pa_hostapi.h); Windows builds
-    // of the original mod filter on WASAPI (13).
-    const int HostApiAlsa = 10;
+    // PortAudio's ALSA host API type code (verified against the system
+    // libportaudio; Windows builds of the original mod filter on WASAPI (13)).
+    const int HostApiAlsa = 8;
     const string Dll = "libportaudio.so.2";
     [StructLayout(LayoutKind.Sequential)] struct DeviceInfo
     { public int Version; public nint Name; public int HostApi, Inputs, Outputs; public double LowInput, LowOutput, HighInput, HighOutput, Rate; }
