@@ -35,11 +35,15 @@ static class Files
         catch (IOException) { } // A concurrent diagnostic process must not stop controller output.
     }
     public static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+#if WINDOWS
     public static bool? GameRunning()
     {
         try { var processes = Process.GetProcessesByName("OnimushaWotS"); bool found = processes.Length > 0; foreach (var p in processes) p.Dispose(); return found; }
         catch { return null; }
     }
+#else
+    public static bool? GameRunning() => PlatformLinux.GameRunning();
+#endif
 }
 
 sealed class ChangedJsonReader

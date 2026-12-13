@@ -26,7 +26,7 @@ static class Program
                     if (autoLaunchGame)
                     {
                         Console.WriteLine("Starting Onimusha: Way of the Sword from Steam...");
-                        Process.Start(new ProcessStartInfo("steam://rungameid/2638890") { UseShellExecute = true });
+                        Setup.LaunchGame();
                     }
                     return Bridge.Run(args);
                 case "prepare-waves": PreparedWaves.Prepare(args.Contains("--force")); return 0;
