@@ -112,12 +112,14 @@ class SettingsApp(Adw.Application):
 
     # -- layout helpers -----------------------------------------------------
     @staticmethod
-    def _row(label, widget, width=0):
+    def _row(label, widget, width=0, tooltip=None):
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         lbl = Gtk.Label(label=label, xalign=0, hexpand=True)
         if width:
             lbl.set_size_request(width, -1)
-        box.append(lbl)
+        if tooltip:
+            lbl.set_tooltip_text(tooltip)
+            box.append(lbl)
         box.append(widget)
         return box
 
@@ -130,21 +132,21 @@ class SettingsApp(Adw.Application):
         box.append(lbl)
         return box
 
-    def _slider_row(self, label, key, minimum, maximum, step):
+    def _slider_row(self, label, key, minimum, maximum, step, tooltip=None):
         scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, minimum, maximum, step)
         scale.set_hexpand(True)
         scale.set_draw_value(True)
         scale.set_value(1.0)
         scale.connect("value-changed", self._on_slider, key)
         self.sliders[key] = scale
-        return self._row(label, scale, 210)
+        return self._row(label, scale, 210, tooltip)
 
-    def _switch_row(self, label, key):
+    def _switch_row(self, label, key, tooltip=None):
         sw = Gtk.Switch()
         sw.set_active(True)
         sw.connect("state-set", self._on_switch, key)
         self.switches[key] = sw
-        return self._row(label, sw)
+        return self._row(label, sw, 0, tooltip)
 
     # -- config plumbing ----------------------------------------------------
     def _on_slider(self, scale, key):
@@ -324,15 +326,32 @@ class SettingsApp(Adw.Application):
             self.profile_dd.connect("notify::selected", self._apply_profile)
             profile_row = self._row("Profile", self.profile_dd)
 
-            gain = self._slider_row("Haptic volume (gain)", "gain", 0, 3, 0.05)
+            gain = self._slider_row(
+                "Haptic volume (gain)", "gain", 0, 3, 0.05,
+                "Overall strength of all sound-based haptic feedback (footsteps, hits, UI).\n"
+                "0 = silent, 1 = as generated from the game's sounds, up to 3 = three times stronger.")
             trigger_strength = self._slider_row(
-                "R2/L2 resistance (game profiles)", "adaptive_trigger_strength", 0, 1, 0.05)
-            gauntlet = self._slider_row("Gauntlet hum (L2)", "gauntlet_vibration", 0, 1, 0.05)
-            soul = self._slider_row("Soul pulse (L2)", "soul_vibration", 0, 1, 0.05)
-            rift = self._slider_row("Rift vibration (L2)", "rift_vibration", 0, 1, 0.05)
-
-            adaptive = self._switch_row("Adaptive triggers", "adaptive_triggers")
-            auto_launch = self._switch_row("Auto-launch game with the mod", "auto_launch_game")
+                "R2/L2 resistance (game profiles)", "adaptive_trigger_strength", 0, 1, 0.05,
+                "Scales the game's own adaptive-trigger resistance curves on both triggers\n"
+                "(bow draw, aiming, defense). 0 = triggers stay loose, 1 = full game resistance.")
+            gauntlet = self._slider_row(
+                "Gauntlet hum (L2)", "gauntlet_vibration", 0, 1, 0.05,
+                "Faint continuous vibration in L2 while the gauntlet is drawing.\n"
+                "Only felt while the trigger is held.")
+            soul = self._slider_row(
+                "Soul pulse (L2)", "soul_vibration", 0, 1, 0.05,
+                "Pulse in L2 when absorbing a soul.")
+            rift = self._slider_row(
+                "Rift vibration (L2)", "rift_vibration", 0, 1, 0.05,
+                "Grinding vibration in L2 while sealing a rift.\n"
+                "Replaces the resistance curve on L2 during the seal; set 0 to keep plain resistance.")
+            adaptive = self._switch_row(
+                "Adaptive triggers", "adaptive_triggers",
+                "Master switch for all trigger effects. When off, triggers behave like a normal controller.")
+            auto_launch = self._switch_row(
+                "Auto-launch game with the mod", "auto_launch_game",
+                "When launching the mod, start Onimusha through Steam automatically.\n"
+                "Turn off to start the game yourself after pressing Launch.")
 
             self.launch_btn = Gtk.Button(label="Launch mod + game")
             self.launch_btn.add_css_class("suggested-action")
