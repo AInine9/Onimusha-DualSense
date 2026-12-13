@@ -326,7 +326,7 @@ class SettingsApp(Adw.Application):
 
             gain = self._slider_row("Haptic volume (gain)", "gain", 0, 3, 0.05)
             trigger_strength = self._slider_row(
-                "Adaptive trigger strength", "adaptive_trigger_strength", 0, 1, 0.05)
+                "R2/L2 resistance (game profiles)", "adaptive_trigger_strength", 0, 1, 0.05)
             gauntlet = self._slider_row("Gauntlet hum (L2)", "gauntlet_vibration", 0, 1, 0.05)
             soul = self._slider_row("Soul pulse (L2)", "soul_vibration", 0, 1, 0.05)
             rift = self._slider_row("Rift vibration (L2)", "rift_vibration", 0, 1, 0.05)
@@ -359,7 +359,7 @@ class SettingsApp(Adw.Application):
             for widget in (
                 banner, subtitle, profile_row,
                 self._section("Haptics"), gain,
-                self._section("Adaptive triggers (L2)"),
+                self._section("Trigger effects (R2 resistance + L2 vibrations)"),
                 trigger_strength, gauntlet, soul, rift,
                 adaptive, auto_launch,
                 self._section("Control"),
