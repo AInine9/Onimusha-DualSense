@@ -37,6 +37,9 @@ DEFAULTS = {
     "rift_vibration": 1.0,
 }
 
+CUSTOM_STORE = os.path.join(os.path.dirname(CONFIG), "custom_profiles.json")
+LAST_PROFILE_STORE = os.path.join(os.path.dirname(CONFIG), "last_profile.txt")
+
 PROFILES = {
     "Custom": None,
     "Balanced (default)": None,
@@ -49,6 +52,35 @@ PROFILES = {
     "Haptics only": {"gain": 1.0, "adaptive_trigger_strength": 0.0,
                      "gauntlet_vibration": 1.0, "soul_vibration": 1.0, "rift_vibration": 1.0},
 }
+
+
+def read_custom_profiles():
+    data = read_json(CUSTOM_STORE, {})
+    return data if isinstance(data, dict) else {}
+
+
+def save_custom_profiles(profiles):
+    tmp = CUSTOM_STORE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(profiles, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp, CUSTOM_STORE)
+
+
+def read_last_profile():
+    try:
+        with open(LAST_PROFILE_STORE, encoding="utf-8") as fh:
+            name = fh.read().strip()
+        return name or None
+    except OSError:
+        return None
+
+
+def write_last_profile(name):
+    tmp = LAST_PROFILE_STORE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(name + "\n")
+    os.replace(tmp, LAST_PROFILE_STORE)
 
 
 def read_json(path, default):
@@ -105,6 +137,7 @@ class SettingsApp(Adw.Application):
         self.sliders = {}
         self.switches = {}
         self.profile_dd = None
+        self.profile_names = list(PROFILES)
         self.status_label = None
         self.launch_btn = None
         self.stop_btn = None
@@ -163,6 +196,78 @@ class SettingsApp(Adw.Application):
     def _mark_custom(self):
         if self.profile_dd is not None:
             self.profile_dd.set_selected(0)
+        write_last_profile("Custom")
+
+    def _rebuild_profile_dropdown(self, select_name=None):
+        if self.profile_dd is None:
+            return
+        self.profile_names = list(PROFILES) + sorted(read_custom_profiles())
+        self.profile_dd.set_model(Gtk.StringList.new(self.profile_names))
+        if select_name and select_name in self.profile_names:
+            idx = self.profile_names.index(select_name)
+        else:
+            idx = 0
+        self._updating = True
+        self.profile_dd.set_selected(idx)
+        self._updating = False
+
+    def _selected_profile_name(self):
+        if self.profile_dd is None:
+            return "Custom"
+        idx = self.profile_dd.get_selected()
+        names = self.profile_names
+        return names[idx] if 0 <= idx < len(names) else "Custom"
+
+    def _save_custom_profile(self, _btn):
+        # GTK4 removed Gtk.Dialog.run(); present() + response callback instead.
+        dialog = Gtk.Dialog(title="Save profile as…", transient_for=self.get_active_window())
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Save", Gtk.ResponseType.OK)
+        entry = Gtk.Entry(text=self._selected_profile_name() if self._selected_profile_name() != "Custom" else "My profile")
+        entry.set_margin_top(12)
+        entry.set_margin_bottom(12)
+        entry.set_margin_start(12)
+        entry.set_margin_end(12)
+        dialog.get_content_area().append(entry)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+
+        def on_response(dlg, response):
+            dlg.destroy()
+            if response != Gtk.ResponseType.OK:
+                return
+            name = entry.get_text().strip()
+            if not name:
+                return
+            values = {k: round(float(v.get_value()), 3) for k, v in self.sliders.items()}
+            values.update({k: bool(v.get_state()) for k, v in self.switches.items()})
+            profiles = read_custom_profiles()
+            profiles[name] = values
+            save_custom_profiles(profiles)
+            self._rebuild_profile_dropdown(name)
+            write_last_profile(name)
+            if self.status_label:
+                self.status_label.set_text(f"Saved profile '{name}'.")
+
+        dialog.connect("response", on_response)
+        dialog.present()
+        entry.grab_focus()
+
+    def _delete_custom_profile(self, _btn):
+        name = self._selected_profile_name()
+        profiles = read_custom_profiles()
+        if name not in profiles:
+            if self.status_label:
+                self.status_label.set_text("Select one of your saved profiles to delete.")
+            return
+        del profiles[name]
+        save_custom_profiles(profiles)
+        self._rebuild_profile_dropdown("Custom")
+        write_last_profile("Custom")
+        if self.status_label:
+            self.status_label.set_text(f"Deleted profile '{name}'.")
+
+    def _restore_last_profile(self):
+        """Called at startup: rebuild dropdown and reselect the last-used profile."""
+        self._rebuild_profile_dropdown(read_last_profile())
 
     def _load_config(self):
         cfg = read_json(CONFIG, {})
@@ -196,24 +301,34 @@ class SettingsApp(Adw.Application):
             idx = 3
         elif g("gain") < 1:
             idx = 2
-        if self.profile_dd is not None:
-            self._updating = True
-            self.profile_dd.set_selected(idx)
-            self._updating = False
+        if self.profile_dd is None:
+            return
+        last = read_last_profile()
+        name = None
+        if last in read_custom_profiles() or (last in PROFILES and last not in (None, "Custom")):
+            name = last
+        elif idx > 0:
+            name = list(PROFILES)[idx]
+        if name is None:
+            name = "Custom" if idx == 0 else list(PROFILES)[idx]
+        self._rebuild_profile_dropdown(name)
 
     def _apply_profile(self, _dd, _param):
-        idx = self.profile_dd.get_selected()
-        names = list(PROFILES)
-        name = names[idx] if 0 <= idx < len(names) else "Custom"
+        if self._updating:
+            return
+        name = self._selected_profile_name()
+        write_last_profile(name)
         if name == "Custom":
             return
         if name == "Balanced (default)":
             self._reset_defaults()
             return
-        values = PROFILES[name]
+        values = PROFILES.get(name) or read_custom_profiles().get(name)
         if values:
+            self._updating = True  # selection persists; don't bounce to Custom
             write_config(values)
             self._load_config()
+            self._updating = False
 
     def _reset_defaults(self):
         cfg = read_json(CONFIG, {})
@@ -325,6 +440,14 @@ class SettingsApp(Adw.Application):
             self.profile_dd = Gtk.DropDown.new_from_strings(list(PROFILES))
             self.profile_dd.connect("notify::selected", self._apply_profile)
             profile_row = self._row("Profile", self.profile_dd)
+            save_profile_btn = Gtk.Button(label="Save profile as…")
+            save_profile_btn.connect("clicked", self._save_custom_profile)
+            del_profile_btn = Gtk.Button(label="Delete profile")
+            del_profile_btn.connect("clicked", self._delete_custom_profile)
+            profile_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            profile_box.append(profile_row)
+            profile_box.append(save_profile_btn)
+            profile_box.append(del_profile_btn)
 
             gain = self._slider_row(
                 "Haptic volume (gain)", "gain", 0, 3, 0.05,
@@ -376,7 +499,7 @@ class SettingsApp(Adw.Application):
             content.set_margin_start(16)
             content.set_margin_end(16)
             for widget in (
-                banner, subtitle, profile_row,
+                banner, subtitle, profile_box,
                 self._section("Haptics"), gain,
                 self._section("Trigger effects (R2 resistance + L2 vibrations)"),
                 trigger_strength, gauntlet, soul, rift,
@@ -395,7 +518,7 @@ class SettingsApp(Adw.Application):
             win.set_content(root)
 
         win.present()
-        self._load_config()
+        self._load_config()  # restores last-used profile via _detect_profile
         self._refresh_status()
         GLib.timeout_add(2000, self._refresh_status)
         GLib.timeout_add(1500, self._reload_from_disk)
