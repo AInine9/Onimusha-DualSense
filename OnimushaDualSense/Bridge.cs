@@ -265,7 +265,7 @@ static class Bridge
                     bool ack = false;
                     if (freshGame) try { ack = Files.Read(statePath)["legacy_suppressed"]?.GetValue<bool>() == true; } catch (Exception e) when (ReadableError(e)) { }
                     hid.TrySend(Protocol.Report(), now);
-                    audition.Tick(mixer, Focus.IsGame(), ack && now - lastControl < 1, freshGame, now, outputs.OutputLatency);
+                    audition.Tick(mixer, FocusRouter.IsGame(), ack && now - lastControl < 1, freshGame, now, outputs.OutputLatency);
                     Thread.Sleep(CompanionLoopSleepMilliseconds); continue;
                 }
 #endif
@@ -275,7 +275,7 @@ static class Bridge
                     if (lifetime.ShouldExit(Files.GameRunning(), now)) { Files.Log("Game process exited; shutting down."); break; }
                     nextProcess = now + 1;
                 }
-                bool focus = Focus.IsGame();
+                bool focus = FocusRouter.IsGame();
                 try
                 {
                     if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(statePath)).TotalSeconds < .75)

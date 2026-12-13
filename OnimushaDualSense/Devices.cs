@@ -30,6 +30,7 @@ interface IBluetoothHapticsOutput
 
 enum HidTransport { Usb, Bluetooth }
 
+#if WINDOWS
 sealed class Hid : IHidOutput, IBluetoothHapticsOutput
 {
     const uint FileFlagOverlapped = 0x40000000;
@@ -248,6 +249,7 @@ sealed class Hid : IHidOutput, IBluetoothHapticsOutput
     }
     public void Dispose() => handle.Dispose();
 }
+#endif
 
 sealed class HidRecovery : IDisposable
 {
@@ -444,6 +446,7 @@ sealed class HidRecovery : IDisposable
     }
 }
 
+#if WINDOWS
 static class Focus
 {
     static uint cachedPid;
@@ -465,6 +468,7 @@ static class Focus
         catch { return false; }
     }
 }
+#endif
 
 sealed class AudioProgressWatchdog
 {
@@ -488,6 +492,7 @@ sealed class AudioProgressWatchdog
     }
 }
 
+#if WINDOWS
 sealed class Audio : IDisposable
 {
     const string Dll = "libportaudio64bit.dll";
@@ -613,3 +618,4 @@ sealed class Audio : IDisposable
         GC.KeepAlive(callback);
     }
 }
+#endif

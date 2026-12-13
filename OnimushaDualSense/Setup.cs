@@ -23,16 +23,34 @@ static class Setup
     static readonly Dictionary<string, (string Url, string Hash)> Tools = new()
     {
         ["pak"] = ("https://github.com/eigeen/ree-pak-rs/releases/download/v0.7.2/ree-pak-cli.exe", "bc4e561194a74faa3dbac06bd4ca0039eff85d047a8075c67895047212723101"),
+        // The defense_haptics.json manifest pins checksums of WAVs decoded by
+        // the Windows vgmstream build; its Wwise Vorbis output differs from
+        // the Linux build by single LSBs. Linux decodes through Wine with the
+        // same Windows binaries so regenerated sources verify bit-identically.
         ["decoder"] = ("https://github.com/vgmstream/vgmstream/releases/download/r2117/vgmstream-win64.zip", "6c4a8a3813864fefed081bbd337dbc0ad93bf88e0b92f5db98d7ab258b22dc6c")
     };
     public static void Exec(string exe, params string[] args)
     {
         var start = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
+        if (!OperatingSystem.IsWindows() && exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            // Windows release assets run under Wine on Linux/Proton hosts.
+            start.FileName = "wine";
+            start.ArgumentList.Add(exe);
+        }
         foreach (string arg in args) start.ArgumentList.Add(arg);
         using var process = Process.Start(start) ?? throw new IOException("Unable to start " + exe);
         process.WaitForExit(); if (process.ExitCode != 0) throw new IOException($"{Path.GetFileName(exe)} failed ({process.ExitCode})");
     }
     public static string? Discover()
+    {
+#if WINDOWS
+        return DiscoverRegistry();
+#else
+        return PlatformLinux.DiscoverSteamGame();
+#endif
+    }
+    static string? DiscoverRegistry()
     {
         var libraries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (hive, key, name) in new[] { (Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath"), (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath") })
@@ -56,6 +74,14 @@ static class Setup
             if (File.Exists(Path.Combine(game, "OnimushaWotS.exe"))) found.Add(game);
         }
         return found.Count == 1 ? found.First() : null;
+    }
+    public static void LaunchGame()
+    {
+#if WINDOWS
+        Process.Start(new ProcessStartInfo("steam://rungameid/2638890") { UseShellExecute = true });
+#else
+        PlatformLinux.LaunchSteamGame();
+#endif
     }
     static string Download(string kind)
     {

@@ -5,15 +5,22 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <UseAppHost>false</UseAppHost>
     <DeveloperTools Condition="'$(DeveloperTools)' == ''">false</DeveloperTools>
     <DefineConstants Condition="'$(DeveloperTools)' == 'true'">$(DefineConstants);DEVELOPER</DefineConstants>
+    <DefineConstants Condition="'$(RuntimeIdentifier)' != 'linux-x64'">$(DefineConstants);WINDOWS</DefineConstants>
+    <DefineConstants Condition="'$(RuntimeIdentifier)' == 'linux-x64'">$(DefineConstants);LINUX</DefineConstants>
     <AssemblyName>OnimushaDualSense</AssemblyName>
     <Version>1.3.1</Version>
     <DebugType>none</DebugType>
   </PropertyGroup>
-  <ItemGroup><AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>windows</_Parameter1></AssemblyAttribute></ItemGroup>
+  <ItemGroup><AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1 Condition="'$(RuntimeIdentifier)' == 'linux-x64'">linux</_Parameter1><_Parameter1 Condition="'$(RuntimeIdentifier)' != 'linux-x64'">windows</_Parameter1></AssemblyAttribute></ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != 'linux-x64'">
+    <Compile Remove="HidLinux.cs" />
+    <Compile Remove="AudioLinux.cs" />
+    <Compile Remove="PlatformLinux.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(DeveloperTools)' == 'true'"><Compile Include="../dev/*.cs" /></ItemGroup>
 </Project>
